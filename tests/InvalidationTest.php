@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace IndianOpinion\ShareCards\Tests;
 
+use IndianOpinion\ShareCards\FileRevisions;
+use IndianOpinion\ShareCards\Fingerprint;
 use IndianOpinion\ShareCards\Invalidator;
 use IndianOpinion\ShareCards\Key;
+use IndianOpinion\ShareCards\Subject;
 use WpStub;
 
 /**
- * T34 to T41: fingerprints and deleting what must not be seen.
+ * T34 to T41, plus files replaced in place: fingerprints and deleting what must not be seen.
  */
 final class InvalidationTest extends TestCase
 {
@@ -191,6 +194,90 @@ final class InvalidationTest extends TestCase
         $before = $this->keyForPost(10);
         WpStub::$meta[20]['_wp_attached_file'] = 'img-20-e1234567890.jpg';
         self::assertNotSame($before->hash(), $this->keyForPost(10)->hash());
+    }
+
+    public function testBackdropReplacedInPlaceRekeys(): void
+    {
+        $this->addPost(10);
+        $path = $this->addAttachment(20, 800, 450, true);
+        $this->setFeatured(10, 20);
+        $before = $this->keyForPost(10);
+        self::assertSame($before->hash(), $this->keyForPost(10)->hash(), 'stable while the file is untouched');
+
+        // Same attachment, same path, different bytes.
+        Images::write($path, 900, 500);
+        touch($path, time() + 60);
+        $after = $this->keyForPost(10);
+        self::assertNotSame($before->hash(), $after->hash());
+        self::assertSame($after->hash(), $this->keyForPost(10)->hash(), 'stable after the change is seen');
+        self::assertSame(1, WpStub::$meta[20][FileRevisions::META_KEY]['revision']);
+
+        // A second replacement re-keys again.
+        touch($path, time() + 120);
+        self::assertNotSame($after->hash(), $this->keyForPost(10)->hash());
+    }
+
+    public function testExistingCardsKeepTheirKeysOnUpgrade(): void
+    {
+        // A card made before file revisions existed: no stored revision, and
+        // the file has not changed since. Its key must be what 0.1.0 computed.
+        $this->addPost(10);
+        $path = $this->addAttachment(20, 800, 450, true);
+        $this->setFeatured(10, 20);
+        $subject = $this->plugin->resolver()->resolvePost(WpStub::$posts[10]);
+        $legacy = $this->plugin->fingerprint()->hash($subject, $path);
+        self::assertSame($legacy, $this->keyForPost(10)->hash());
+
+        // The 0.1.0 hash of a fixed input, pinned: revisions of 0 add nothing.
+        $fingerprint = new Fingerprint('abcdef0123456789', 'gd', 'Example News', 'rt');
+        $fixed = new Subject('post', '42', 'A headline', 'Politics', '', 7, '', true);
+        self::assertSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg'));
+        self::assertSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 0, 'logo' => 0]));
+        self::assertNotSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 1]));
+        // A backdrop revision means nothing for a subject without a backdrop.
+        $bare = new Subject('post', '42', 'A headline', 'Politics', '', 0, '', true);
+        self::assertSame($fingerprint->hash($bare, ''), $fingerprint->hash($bare, '', ['backdrop' => 3]));
+    }
+
+    public function testNewPathRecordsABaselineWithoutARevision(): void
+    {
+        $this->addPost(10);
+        $this->addAttachment(20, 800, 450, true);
+        $this->setFeatured(10, 20);
+        $this->keyForPost(10);
+        // The image editor writes a new name: the path re-keys the card (T41),
+        // and the revision is not bumped on top of it.
+        Images::write($this->uploads . '/img-20-e1234567890.jpg', 800, 450);
+        WpStub::$meta[20]['_wp_attached_file'] = 'img-20-e1234567890.jpg';
+        $this->keyForPost(10);
+        self::assertSame(0, WpStub::$meta[20][FileRevisions::META_KEY]['revision']);
+    }
+
+    public function testMissingFileLeavesTheKeyAlone(): void
+    {
+        $this->addPost(10);
+        $this->addAttachment(20, 800, 450);
+        $this->setFeatured(10, 20);
+        $before = $this->keyForPost(10);
+        self::assertArrayNotHasKey(FileRevisions::META_KEY, WpStub::$meta[20]);
+        self::assertSame($before->hash(), $this->keyForPost(10)->hash());
+    }
+
+    public function testLogoReplacedInPlaceRekeysOnlyWhenTheLogoIsDrawn(): void
+    {
+        $this->addPost(10);
+        $logo = $this->addAttachment(31, 200, 60, true, 'image/png');
+        $this->settings(['logo_id' => 31, 'footer' => 'logo']);
+        $before = $this->keyForPost(10);
+        Images::write($logo, 220, 60, 'image/png');
+        touch($logo, time() + 60);
+        $after = $this->keyForPost(10);
+        self::assertNotSame($before->hash(), $after->hash());
+
+        $this->settings(['logo_id' => 31, 'footer' => 'name']);
+        $nameOnly = $this->keyForPost(10);
+        touch($logo, time() + 120);
+        self::assertSame($nameOnly->hash(), $this->keyForPost(10)->hash());
     }
 
     public function testFingerprintPartsFilter(): void

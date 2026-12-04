@@ -20,12 +20,22 @@ final class Cards
     }
 
     /**
-     * The current key of a subject. Computing it reads no image file.
+     * The current key of a subject. Computing it reads no image file; it
+     * checks the modification time and size of the backdrop and logo files
+     * so a file replaced in place re-keys the card (FileRevisions).
      */
     public function keyFor(Subject $subject): Key
     {
         $file = $subject->backdropId > 0 ? (string) get_attached_file($subject->backdropId, true) : '';
-        return Key::fromParts($subject->type, $subject->id, $this->fingerprint->hash($subject, $file));
+        $revisions = [];
+        if ($subject->backdropId > 0) {
+            $revisions['backdrop'] = FileRevisions::of($subject->backdropId, $file);
+        }
+        $logo = in_array($this->settings->string('footer'), ['logo', 'both'], true) ? $this->settings->int('logo_id') : 0;
+        if ($logo > 0) {
+            $revisions['logo'] = FileRevisions::of($logo, (string) get_attached_file($logo, true));
+        }
+        return Key::fromParts($subject->type, $subject->id, $this->fingerprint->hash($subject, $file, $revisions));
     }
 
     public static function prettyPermalinks(): bool
