@@ -43,9 +43,14 @@ The plugin loads its own classes; no `vendor` directory is needed.
 
 ### With Composer
 
+The package is not on Packagist yet; the listing is pending. Until it is, tell Composer where the repository is, then require it:
+
 ```sh
+composer config repositories.share-cards '{"type": "vcs", "url": "https://github.com/IndianOpinion/share-cards", "no-api": true}'
 composer require indianopinion/share-cards
 ```
+
+`"no-api": true` makes Composer read the repository with plain git instead of the GitHub API, so it works without a GitHub token. Without it, anonymous installs fail once GitHub's limit of 60 API calls an hour is used up. Once the package is on Packagist, `composer require indianopinion/share-cards` alone will do, and the repository entry can be removed.
 
 With `composer/installers` and the usual `wordpress-plugin` path, it lands in `wp-content/plugins/share-cards`. Activate it as above.
 
