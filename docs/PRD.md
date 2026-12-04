@@ -41,7 +41,7 @@ featured images were already at least 1200 px wide and close to 16:9 and are
 used as they are; the other 10% (one was 1200 by 152) and every category and
 tag page now get their own card instead of one shared placeholder that had
 served every tag page. Rendering on request instead of at publish
-avoided about 1,700 renders a day for posts nobody shared.
+avoided rendering cards for posts nobody shared.
 
 ## 2. Goals and non-goals
 
