@@ -75,6 +75,21 @@ final class TextLayoutTest extends TestCase
         self::assertSame([], TextLayout::scripts('2026 ... !!'));
     }
 
+    public function testSharedPunctuationBelongsToNoScript(): void
+    {
+        // The danda, the Arabic comma and the CJK full stop, comma and middle
+        // dot are shared by several scripts (Script_Extensions). They must
+        // not add a script: a Bengali headline would need a Devanagari font,
+        // and a Japanese one would be sent to shaping on newer Unicode data.
+        self::assertSame(['Bengali'], TextLayout::scripts('আজ বৃষ্টি হয়েছে।'));
+        self::assertSame(['Latin'], TextLayout::scripts('Hello। world،'));
+        self::assertSame(['Han'], TextLayout::scripts('日本。中国、東京・大阪'));
+        $japanese = '日本の首都は東京です。新しいニュースをお届けします。';
+        self::assertSame(['Han', 'Hiragana', 'Katakana'], TextLayout::scripts($japanese));
+        self::assertFalse(TextLayout::needsShaping($japanese));
+        self::assertFalse(TextLayout::needsShaping('、。'));
+    }
+
     public function testT44LargestSizeThatFits(): void
     {
         $words = [];

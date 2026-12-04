@@ -148,17 +148,33 @@ final class TextLayout
         $found = [];
         $rest = $text;
         foreach (array_merge(self::BASE_SCRIPTS, self::SHAPING_SCRIPTS, self::OTHER_SCRIPTS) as $script) {
-            $pattern = '/\p{' . $script . '}/u';
+            $pattern = '/' . self::scriptClass($script) . '/u';
             if (preg_match($pattern, $rest) === 1) {
                 $found[] = $script;
                 $rest = (string) preg_replace($pattern, '', $rest);
             }
         }
-        $rest = (string) preg_replace('/[\p{Common}\p{Inherited}]/u', '', $rest);
+        $rest = (string) preg_replace('/[' . self::scriptClass('Common') . self::scriptClass('Inherited') . ']/u', '', $rest);
         if (preg_match('/[\p{L}\p{M}]/u', $rest) === 1) {
             $found[] = 'Other';
         }
         return $found;
+    }
+
+    /**
+     * A PCRE property that matches the Unicode Script property only.
+     *
+     * From PCRE2 10.40 a bare `\p{Han}` matches Script_Extensions, so shared
+     * punctuation such as the danda or the ideographic full stop matches
+     * every script that uses it (and, with newer Unicode data, scripts like
+     * Mongolian that need shaping). `sc:` asks for the Script property, which
+     * is what older PCRE2 gives for the bare form and what this class means.
+     */
+    private static function scriptClass(string $script): string
+    {
+        static $strict = null;
+        $strict ??= version_compare(explode(' ', PCRE_VERSION)[0], '10.40', '>=');
+        return $strict ? '\\p{sc:' . $script . '}' : '\\p{' . $script . '}';
     }
 
     /**

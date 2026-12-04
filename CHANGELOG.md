@@ -6,6 +6,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Script detection uses the Unicode Script property, not Script_Extensions.
+  On PCRE2 10.40 and later, shared punctuation such as the danda or the
+  ideographic full stop counted as extra scripts, so a Bengali headline
+  ending in a danda was left off unless Devanagari had the same font, and on
+  newer Unicode data a Japanese headline was sent to shaping and left off by
+  GD.
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
