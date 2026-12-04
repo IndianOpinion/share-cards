@@ -222,6 +222,20 @@ function get_post_meta(int $id, string $key = '', bool $single = false): mixed
     return $single ? $value : [$value];
 }
 
+function update_post_meta(int $id, string $key, mixed $value): bool
+{
+    WpStub::$meta[$id][$key] = $value;
+    return true;
+}
+
+function delete_post_meta_by_key(string $key): bool
+{
+    foreach (WpStub::$meta as $id => $values) {
+        unset(WpStub::$meta[$id][$key]);
+    }
+    return true;
+}
+
 function get_post_thumbnail_id(mixed $post = null): int|false
 {
     $post = get_post($post);

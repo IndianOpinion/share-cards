@@ -6,6 +6,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A backdrop or logo file replaced in place (same attachment, same path, new
+  bytes) now gives the card a new URL. The plugin records each file's
+  modification time and size in post meta `_share_cards_file_revision` and
+  counts changes; only a count above 0 enters the fingerprint, so existing
+  card URLs do not change on upgrade. Uninstall removes the meta. (#8)
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
