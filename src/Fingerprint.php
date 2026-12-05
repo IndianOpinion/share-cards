@@ -8,8 +8,10 @@ namespace IndianOpinion\ShareCards;
  * Builds the fingerprint input for a subject and hashes it.
  *
  * Everything drawn on a card is in the input, so the hash, and with it the
- * URL, changes whenever the card would change. Only database values are
- * used: computing a hash never reads an image file.
+ * URL, changes whenever the card would change. Computing a hash never
+ * reads an image file. File revisions (see FileRevisions) cover a backdrop
+ * or logo replaced in place; they join the input only when above 0, so a
+ * card whose files never changed keeps the URL it had before they existed.
  */
 final class Fingerprint
 {
@@ -31,12 +33,13 @@ final class Fingerprint
     /**
      * The canonical input: keys sorted, UTF-8, slashes unescaped.
      *
+     * @param array<string, int> $fileRevisions Revisions by role (`backdrop`, `logo`).
      * @return array<string, mixed>
      */
-    public function input(Subject $subject, string $backdropPath): array
+    public function input(Subject $subject, string $backdropPath, array $fileRevisions = []): array
     {
         $extra = apply_filters('share_cards_fingerprint_parts', [], $subject);
-        return [
+        $input = [
             'template' => self::TEMPLATE_VERSION,
             'settings' => $this->settingsFingerprint,
             'runtime' => $this->runtimeFingerprint,
@@ -51,14 +54,25 @@ final class Fingerprint
             'backdrop_file' => $subject->backdropId > 0 ? $backdropPath : '',
             'extra' => is_array($extra) ? $extra : [],
         ];
+        if ($subject->backdropId <= 0) {
+            unset($fileRevisions['backdrop']);
+        }
+        $fileRevisions = array_filter($fileRevisions, static fn (int $revision): bool => $revision > 0);
+        if ($fileRevisions !== []) {
+            // Absent, not empty, when nothing was replaced: existing keys stay.
+            $input['file_revisions'] = $fileRevisions;
+        }
+        return $input;
     }
 
     /**
      * First 10 hex characters of the SHA-256 of the canonical input.
+     *
+     * @param array<string, int> $fileRevisions Revisions by role (`backdrop`, `logo`).
      */
-    public function hash(Subject $subject, string $backdropPath): string
+    public function hash(Subject $subject, string $backdropPath, array $fileRevisions = []): string
     {
-        return substr(hash('sha256', self::canonicalJson($this->input($subject, $backdropPath))), 0, 10);
+        return substr(hash('sha256', self::canonicalJson($this->input($subject, $backdropPath, $fileRevisions))), 0, 10);
     }
 
     public static function canonicalJson(mixed $value): string

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A backdrop or logo file replaced in place (same attachment, same path, new
+  bytes) now gives the card a new URL. The plugin records each file's
+  modification time and size in post meta `_share_cards_file_revision` and
+  counts changes; only a count above 0 enters the fingerprint, so existing
+  card URLs do not change on upgrade. Uninstall removes the meta. (#8)
 - Script detection uses the Unicode Script property, not Script_Extensions.
   On PCRE2 10.40 and later, shared punctuation such as the danda or the
   ideographic full stop counted as extra scripts, so a Bengali headline
