@@ -6,6 +6,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A logo shown through the `share_cards_template` filter in place of the settings logo is now part of the card hash, with its attached file path. Before, changing that logo, or editing it in the image editor, left the old cards cached under the same URL. Cards on sites whose filter shows no logo of its own keep their URLs; cards on sites whose filter does get a new URL once.
+
 ## [0.1.0] - 2026-11-14
 
 ### Added

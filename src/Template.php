@@ -60,13 +60,24 @@ final class Template
      */
     public static function fromSettings(Settings $settings, Fonts $fonts, string $siteName): self
     {
+        return self::fromArray(self::filteredValues($settings, $siteName), $fonts);
+    }
+
+    /**
+     * The template values from settings after `share_cards_template`, before
+     * fonts are resolved and values checked. Reads no file.
+     *
+     * @return array<string, mixed>
+     */
+    public static function filteredValues(Settings $settings, string $siteName): array
+    {
         $values = self::defaults();
         foreach (['colour_background', 'colour_text', 'colour_kicker', 'colour_muted', 'colour_accent', 'size_ladder', 'max_lines', 'scrim_opacity', 'jpeg_quality', 'footer', 'kicker_uppercase', 'backdrop', 'logo_id'] as $key) {
             $values[$key] = $settings->get($key);
         }
         $values['site_name'] = $siteName;
         $filtered = apply_filters('share_cards_template', $values);
-        return self::fromArray(is_array($filtered) ? array_merge($values, $filtered) : $values, $fonts);
+        return is_array($filtered) ? array_merge($values, $filtered) : $values;
     }
 
     /**
