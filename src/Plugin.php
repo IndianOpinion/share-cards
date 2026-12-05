@@ -250,7 +250,36 @@ final class Plugin
         $s = $this->settings();
         $template = apply_filters('share_cards_template', []);
         $fonts = apply_filters('share_cards_fonts', array_merge($s->stringMap('font_scripts'), ['regular' => $s->string('font_regular'), 'bold' => $s->string('font_bold')]));
-        return substr(hash('sha256', Fingerprint::canonicalJson([$template, $fonts])), 0, 16);
+        $parts = [$template, $fonts];
+        $logo = $this->filterLogo();
+        if ($logo !== null) {
+            // Added only when the filter draws a logo of its own, so the
+            // keys of every other site stay as they were.
+            $parts[] = ['logo' => $logo];
+        }
+        return substr(hash('sha256', Fingerprint::canonicalJson($parts)), 0, 16);
+    }
+
+    /**
+     * The logo that `share_cards_template` puts on cards in place of the
+     * settings logo: its attachment ID and attached file path, as the
+     * settings fingerprint holds for the settings logo. Null when the
+     * filter shows no logo or the settings one. Reads no file.
+     *
+     * @return array{id: int, file: string}|null
+     */
+    private function filterLogo(): ?array
+    {
+        if (!has_filter('share_cards_template')) {
+            return null;
+        }
+        $values = Template::filteredValues($this->settings(), $this->siteName());
+        $footer = is_scalar($values['footer'] ?? null) ? (string) $values['footer'] : '';
+        $id = is_numeric($values['logo_id'] ?? null) ? (int) $values['logo_id'] : 0;
+        if (!in_array($footer, ['logo', 'both'], true) || $id <= 0 || $id === $this->settings()->int('logo_id')) {
+            return null;
+        }
+        return ['id' => $id, 'file' => (string) get_attached_file($id, true)];
     }
 
     public function fingerprint(): Fingerprint

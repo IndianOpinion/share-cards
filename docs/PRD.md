@@ -317,6 +317,9 @@ no escaped slashes) holding:
   stored with them, so tag emission does no file I/O;
 - the renderer kind (`gd`, `imagick`, `gd+pango`) because output differs;
 - the site name when the footer shows it;
+- when `share_cards_template` shows a logo other than the settings logo,
+  that logo's attachment ID and attached file path; absent otherwise, so
+  sites without such a filter keep their keys;
 - the subject fields after normalisation (4.6): headline, kicker, footnote;
 - the backdrop attachment ID and its attached file path (an edit in the
   image editor writes a new file name, so the path changes), or empty;

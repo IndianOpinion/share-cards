@@ -144,6 +144,8 @@ add_filter('share_cards_template', static function (array $t): array {
 
 Template keys and defaults: `padding` 70, `kicker_baseline` 96, `kicker_size` 30, `headline_top` 150, `headline_height` 340, `footer_baseline` 572, `footer_size` 34, `logo_max_height` 60, `footnote_size` 26, `accent_height` 8, plus every colour and `size_ladder`, `max_lines`, `scrim_opacity`, `jpeg_quality`, `footer`, `kicker_uppercase`, `backdrop`, `logo_id`.
 
+What the filter returns when called with an empty array is part of the card hash. A logo that the filter shows in place of the settings logo is also part of it, with its attached file path, so changing that logo, or editing it in the image editor, gives cards a new URL.
+
 ## How it works
 
 1. **Choosing the image.** On each page view the plugin decides what to advertise, once, without reading any file. A single post of an allowed type (default `post`) with a featured image at least 1200 px wide and between 1.5 and 2.1 times as wide as high uses that image as it is, with its real width and height. Anything else gets a card: too narrow, wrong shape, generic, or missing. Category and tag archives get a term card. Other views get the default image, if set. Drafts, private and password-protected posts never get a card URL.
