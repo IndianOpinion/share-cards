@@ -169,12 +169,29 @@ final class TextLayout
      * every script that uses it (and, with newer Unicode data, scripts like
      * Mongolian that need shaping). `sc:` asks for the Script property, which
      * is what older PCRE2 gives for the bare form and what this class means.
+     *
+     * The same PCRE2 release added both, so whether `sc:` compiles tells
+     * which form to use. That also covers pre-release builds such as
+     * "10.40-RC1", which a version comparison would get wrong.
      */
     private static function scriptClass(string $script): string
     {
         static $strict = null;
-        $strict ??= version_compare(explode(' ', PCRE_VERSION)[0], '10.40', '>=');
+        $strict ??= self::scriptPropertySupported();
         return $strict ? '\\p{sc:' . $script . '}' : '\\p{' . $script . '}';
+    }
+
+    private static function scriptPropertySupported(): bool
+    {
+        // An unknown property is a compile error: preg_match() warns and
+        // returns false. The warning is expected here, so it is swallowed
+        // for this one call only.
+        set_error_handler(static fn (): bool => true);
+        try {
+            return preg_match('/\\p{sc:Latin}/u', 'a') === 1;
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
@@ -395,9 +412,27 @@ final class TextLayout
         return $glued;
     }
 
+    /**
+     * Han, kana and Bopomofo letters, CJK punctuation and full-width forms.
+     *
+     * The ranges after the script classes are the marks whose Script is
+     * Common or Inherited but which belong with CJK text: kana voicing marks,
+     * the katakana middle dot and prolonged sound mark, kanbun, CJK strokes,
+     * enclosed and squared ideographs and kana, Han tone marks and sesame
+     * dots. They are listed by code point because a bare `\p{Han}` matches
+     * them only on PCRE2 10.40 and later (Script_Extensions), so line breaking
+     * around them would otherwise depend on the host.
+     */
     private static function isBreakAnywhere(string $g): bool
     {
-        return preg_match('/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Bopomofo}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/u', $g) === 1;
+        static $pattern = null;
+        $pattern ??= '/^[' . self::scriptClass('Han') . self::scriptClass('Hiragana')
+            . self::scriptClass('Katakana') . self::scriptClass('Bopomofo')
+            . '\\x{3000}-\\x{303F}\\x{3099}-\\x{309C}\\x{30A0}\\x{30FB}\\x{30FC}\\x{3190}-\\x{319F}'
+            . '\\x{31C0}-\\x{31E3}\\x{3220}-\\x{3247}\\x{3280}-\\x{32B0}\\x{32C0}-\\x{32CB}\\x{32FF}'
+            . '\\x{3358}-\\x{3370}\\x{337B}-\\x{337F}\\x{33E0}-\\x{33FE}\\x{A700}-\\x{A707}'
+            . '\\x{FE45}\\x{FE46}\\x{FF00}-\\x{FFEF}\\x{1D360}-\\x{1D371}\\x{1F250}\\x{1F251}]/u';
+        return preg_match($pattern, $g) === 1;
     }
 
     private static function startsWithClosing(string $unit): bool

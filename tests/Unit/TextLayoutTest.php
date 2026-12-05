@@ -156,6 +156,19 @@ final class TextLayoutTest extends TestCase
         }
     }
 
+    public function testCjkMarksOfTheCommonScriptStillBreakAnywhere(): void
+    {
+        // The prolonged sound mark, the katakana middle dot, the spacing kana voicing
+        // mark, a parenthesised ideograph and a squared era name have Script
+        // Common. They break like the CJK text around them on every PCRE2,
+        // not only where a bare \p{Han} reaches them through Script_Extensions.
+        $units = array_map(
+            static fn (array $unit): string => $unit[0],
+            $this->layout()->tokens("ラーメン・カレー\u{309B}\u{3231}\u{337B}")
+        );
+        self::assertSame(['ラ', 'ー', 'メ', 'ン', '・', 'カ', 'レ', 'ー', "\u{309B}", "\u{3231}", "\u{337B}"], $units);
+    }
+
     public function testLatinWrapKeepsWordsWhole(): void
     {
         $lines = $this->layout()->wrap('one two three four five', 'font', 20, 100);
