@@ -31,6 +31,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   upgrade. Cards cached with a missing headline are not served again; old
   URLs get the usual 302 to the current card, each card is drawn again on
   its first request, and the daily clean-up removes the old files.
+- PRD section 1 no longer gives a daily figure for renders avoided; it uses
+  the same wording as the README. (#4)
 
 ## [0.1.0] - 2026-11-14
 
