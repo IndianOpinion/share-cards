@@ -43,11 +43,26 @@ The plugin loads its own classes; no `vendor` directory is needed.
 
 ### With Composer
 
+The package is not on Packagist yet; the listing is pending. Until it is, tell Composer where the repository is. The package type is `wordpress-plugin`, and Composer puts such a package in `vendor/`, where WordPress never loads it, unless the project uses [`composer/installers`](https://github.com/composer/installers). This package does not pull that in, so the project has to. Run these where your `composer.json` is (run `composer init` first if there is none):
+
 ```sh
+composer config repositories.share-cards '{"type": "vcs", "url": "https://github.com/IndianOpinion/share-cards", "no-api": true}'
+composer config allow-plugins.composer/installers true
+composer require composer/installers
 composer require indianopinion/share-cards
 ```
 
-With `composer/installers` and the usual `wordpress-plugin` path, it lands in `wp-content/plugins/share-cards`. Activate it as above.
+- `allow-plugins`: `composer/installers` is a Composer plugin, and Composer 2.2 and later refuse to run a plugin that `allow-plugins` does not list. Without that line, `composer require composer/installers` stops with "blocked by your allow-plugins config" when it cannot ask (CI, scripts, `--no-interaction`).
+- Where the plugin lands: `composer/installers` puts it in `wp-content/plugins/share-cards/` relative to `composer.json`. That is your site's plugins folder only when `composer.json` sits in the WordPress root (next to `wp-config.php`). If it sits elsewhere, say where the plugins folder is **before** requiring the plugin, with the path relative to `composer.json`, for example for WordPress in `web/`:
+
+  ```sh
+  composer config --json extra.installer-paths '{"web/wp-content/plugins/{$name}/": ["type:wordpress-plugin"]}'
+  ```
+
+  Bedrock and similar projects already set `installer-paths` and allow the plugin, so there only the first and last commands are needed.
+- `"no-api": true` makes Composer read the repository with git over HTTPS instead of the GitHub API. A plain `vcs` entry reads every branch and tag through the API, which allows anonymous callers 60 requests an hour, so it often fails without a GitHub token on shared machines and CI runners. With `no-api`, no token is needed, but the machine running Composer needs `git`.
+
+The plugin has no runtime Composer dependencies and loads its own classes, so nothing else is needed. Activate it as above. When the Packagist listing is live, the repository entry can go.
 
 ### As a must-use plugin
 
@@ -149,7 +164,7 @@ What the filter returns when called with an empty array is part of the card hash
 ## How it works
 
 1. **Choosing the image.** On each page view the plugin decides what to advertise, once, without reading any file. A single post of an allowed type (default `post`) with a featured image at least 1200 px wide and between 1.5 and 2.1 times as wide as high uses that image as it is, with its real width and height. Anything else gets a card: too narrow, wrong shape, generic, or missing. Category and tag archives get a term card. Other views get the default image, if set. Drafts, private and password-protected posts never get a card URL.
-2. **The URL.** A card URL is `/{prefix}/{type}-{id}-{hash}.jpg`, for example `/share-card/post-42-3f9a1c0b7e.jpg`. The hash is the first 10 hex characters of a SHA-256 over everything drawn on the card: headline, kicker, footnote, backdrop file, settings, renderer and template version. Change any of those and the URL changes, so a CDN can cache cards for a year. With plain permalinks the URL is `/?share_card=post-42-3f9a1c0b7e`.
+2. **The URL.** A card URL is `/{prefix}/{type}-{id}-{hash}.jpg`, for example `/share-card/post-42-3f9a1c0b7e.jpg`. The hash is the first 10 hex characters of a SHA-256 over everything drawn on the card: headline, kicker, footnote, backdrop file, settings, renderer and template version. Change any of those and the URL changes, so a CDN can cache cards for a year. A backdrop or logo file replaced in place (same attachment, same file name, new bytes) counts as a change: the plugin compares the file's modification time and size with what it saw last, and from the first change on, a revision number joins the hash. Cards whose files never changed keep the URL they always had. With plain permalinks the URL is `/?share_card=post-42-3f9a1c0b7e`.
 3. **Serving.** The endpoint runs on `parse_request`, before the main query and the theme. A current card on disk is streamed with `Cache-Control: public, max-age=31536000, immutable`, an ETag and `X-Share-Card: hit`. A stale hash gets a 302 to the current URL. Unknown, unpublished or private subjects get the same empty 404, so nothing leaks.
 4. **Rendering on a cold cache.** One process takes a file lock for the key and renders; others wait up to `lock_wait_ms`, then get a 302 to the featured or default image (`X-Share-Card: fallback-busy`). At most `max_concurrent` renders run at once and at most `renders_per_minute` start each minute; past either limit the request gets the fallback too. The card is written to a temporary name and renamed into place, so no reader ever sees half a file. A failed render leaves a marker that stops retries for `failure_ttl` seconds.
 5. **Drawing.** Layout (wrapping, the size ladder, ellipsis) is computed once, in plain PHP. GD or Imagick only measures text, draws and encodes. The backdrop is cover-cropped around a focal point, set to 55% brightness and 65% saturation, then covered with the background colour at `scrim_opacity`. Output is a progressive JPEG with no metadata.

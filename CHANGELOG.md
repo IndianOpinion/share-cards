@@ -8,7 +8,38 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A backdrop or logo file replaced in place (same attachment, same path, new
+  bytes) now gives the card a new URL. The plugin records each file's
+  modification time and size in post meta `_share_cards_file_revision` and
+  counts changes; only a count above 0 enters the fingerprint, so existing
+  card URLs do not change on upgrade. Uninstall removes the meta. (#8)
+- Script detection uses the Unicode Script property, not Script_Extensions.
+  On PCRE2 10.40 and later, shared punctuation such as the danda or the
+  ideographic full stop counted as extra scripts, so a Bengali headline
+  ending in a danda was left off unless Devanagari had the same font, and on
+  newer Unicode data a Japanese headline was sent to shaping and left off by
+  GD. Whether to use the Script property is now decided by testing that
+  PCRE2 accepts it, not by its version string, so pre-release builds such as
+  10.40-RC1 are handled too.
+- CJK line breaking no longer depends on the PCRE2 version: marks such as
+  the prolonged sound mark and the katakana middle dot break like the text
+  around them on every host, as they already did on PCRE2 10.40 and later.
 - A logo shown through the `share_cards_template` filter in place of the settings logo is now part of the card hash, with its attached file path. Before, changing that logo, or editing it in the image editor, left the old cards cached under the same URL. Cards on sites whose filter shows no logo of its own keep their URLs; cards on sites whose filter does get a new URL once.
+
+### Changed
+
+- The template version is now 2, so every card URL changes once after the
+  upgrade. Cards cached with a missing headline are not served again; old
+  URLs get the usual 302 to the current card, each card is drawn again on
+  its first request, and the daily clean-up removes the old files.
+- PRD section 1 no longer gives a daily figure for renders avoided; it uses
+  the same wording as the README. (#4)
+- README: the Composer install now works while the Packagist listing is
+  pending. It adds the GitHub repository as a `vcs` source with
+  `"no-api": true`, so no GitHub token is needed, and gives the steps that
+  put the plugin in the site's plugins folder rather than `vendor/`:
+  allowing and requiring `composer/installers`, and `installer-paths` when
+  `composer.json` is not in the WordPress root. (#6)
 
 ## [0.1.0] - 2026-11-14
 

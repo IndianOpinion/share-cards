@@ -45,7 +45,7 @@ wp_head (priority 5)
          -> single post: allowed type? public? mode? featured eligible?
          -> term archive: allowed taxonomy? term_cards?
          -> default image
-       card(Subject) -> Cards::keyFor -> Fingerprint::hash (database values only)
+       card(Subject) -> Cards::keyFor -> FileRevisions::of (stat) -> Fingerprint::hash
     -> eight escaped meta tags
 ```
 
@@ -263,6 +263,19 @@ fires `share_cards_purged`. The daily `share_cards_gc` event runs
   `share_cards_font_candidates`, `share_cards_seo_adapters`,
   `share_cards_front_page_card`, `share_cards_previous_prefix_days`,
   `share_cards_gc_batch`, `share_cards_memory_available`.
+- **Files replaced in place** (C41a, issue #8). `FileRevisions` keeps
+  `{path, stat, revision}` per attachment in post meta
+  `_share_cards_file_revision`, where `stat` is modification time and size.
+  `Cards::keyFor` asks it for the backdrop and, when the footer draws a logo,
+  the logo. Revisions of 0 are left out of the fingerprint input, not
+  written as 0, so every key computed before this existed is unchanged; the
+  alternative, putting time and size in the input directly, would have
+  re-keyed every card with a backdrop on upgrade and sent every shared link
+  through a stale redirect. The cost is one `stat` per key and a meta write
+  on first sight and after a change. The check runs on the unfiltered
+  attached file, not the `share_cards_backdrop_path` result, so a site that
+  serves backdrops from elsewhere gets no revision when the original is not
+  on local disk.
 - **Stored data** beyond PRD 5.6: option `share_cards_previous_prefix`,
   transients `share_cards_flush_guard` and `share_cards_notice_{user}`, file
   `.budget`. Uninstall removes all of them (per-user notices expire within a

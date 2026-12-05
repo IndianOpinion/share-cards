@@ -41,7 +41,7 @@ featured images were already at least 1200 px wide and close to 16:9 and are
 used as they are; the other 10% (one was 1200 by 152) and every category and
 tag page now get their own card instead of one shared placeholder that had
 served every tag page. Rendering on request instead of at publish
-avoided about 1,700 renders a day for posts nobody shared.
+avoided rendering cards for posts nobody shared.
 
 ## 2. Goals and non-goals
 
@@ -323,10 +323,12 @@ no escaped slashes) holding:
 - the subject fields after normalisation (4.6): headline, kicker, footnote;
 - the backdrop attachment ID and its attached file path (an edit in the
   image editor writes a new file name, so the path changes), or empty;
-- anything a site adds through `share_cards_fingerprint_parts`.
+- anything a site adds through `share_cards_fingerprint_parts`;
+- the file revision of the backdrop and, when the footer draws it, the logo,
+  only when above 0 (C41a).
 
-The hash is computed from database values only. Computing it never reads an
-image file.
+Computing the hash never reads an image file. Apart from the file revision
+check, which stats the backdrop and logo files, it uses database values only.
 
 - **C34. Post title edited.** On `save_post` for a published post, the
   plugin computes the new key. If the hash changed, it deletes every file
@@ -355,6 +357,18 @@ image file.
 - **C41. Attachment edited in the image editor.** The attached file path
   changes, so the post's hash changes on its next page render. The old
   variant goes at the next garbage collection.
+- **C41a. Attachment file replaced in place.** A tool swaps the bytes and
+  keeps the attachment ID and file name, so the path does not change. On
+  each key computation the plugin compares the file's modification time and
+  size with those it stored for that attachment (post meta). On first sight
+  it stores them and the revision stays 0. When they differ at the same path
+  the revision goes up by one. A revision of 0 is left out of the
+  fingerprint entirely, so cards made before revisions existed keep their
+  keys; from the first change the revision is in the input and the card
+  re-keys, as C41. A new path stores a fresh baseline without a bump (the
+  path already re-keys). A missing or unreadable file changes nothing.
+  Copying the uploads directory without keeping modification times counts
+  as a change for every file, and re-keys those cards once.
 - **C42. Garbage collection.** A daily cron event walks the cache directory
   in batches (default 500 files a run, resuming where it stopped). It
   removes: variants whose hash is not current; variants whose subject is
@@ -572,7 +586,8 @@ Command namespace `wp share-cards`.
   script) to a preview file outside the key space and shows it.
 - **C78. Deactivate and uninstall.** Deactivation unschedules the cron
   event and flushes rewrite rules; cached cards stay. Uninstall deletes the
-  settings option, the transients, the cron event, every file in the cache
+  settings option, the transients, the cron event, the file revision
+  post meta (C41a), every file in the cache
   directory matching the plugin's patterns, `index.html`, `.locks/`, and
   the directory if then empty, and flushes rewrite rules. On multisite it
   does this for every site.
@@ -687,12 +702,14 @@ in 0.1.0 is open question 1.
   markers `{key}.fail` (empty, mtime is the time). Temporary files
   `.{key}.{random}.tmp`. Locks in `.locks/`. Preview file
   `.preview.jpg`. Nothing else is written.
-- **Database**: the two options and transients in 5.6. No custom tables,
-  no post meta, no attachment rows.
+- **Database**: the two options and transients in 5.6, and one post meta
+  row, `_share_cards_file_revision`, on each attachment used as a backdrop
+  or logo (C41a). No custom tables, no attachment rows.
 - **Retention**: cards live until their hash goes stale, their subject
   goes, the disk cap trims them, or `flush`. Failure markers 600 seconds.
   Temporary files one hour.
-- **Uninstall**: C78. Files the plugin did not name are never removed.
+- **Uninstall**: C78, plus the file revision post meta. Files the plugin did
+  not name are never removed.
 
 ## 7. Configuration and sensible defaults
 
@@ -911,6 +928,10 @@ dimensions, format and sampled pixel colours, not exact bytes.
 - **T40.** Site name change with footer `name` changes hashes; with footer
   `none` it does not.
 - **T41.** Attached file path changed: post hash changes.
+- **T41a.** Backdrop or drawn logo replaced in place (same path, new
+  modification time or size): hash changes, and stays stable until the next
+  change. No stored revision and an unchanged file: hash equals the one
+  computed without revisions. Uninstall removes the revision meta.
 - **T42.** gc removes stale variants, orphans, old temporaries, expired
   markers and old locks; never touches a file named outside the patterns;
   resumes from its cursor; trims to under 90% of the cap oldest first.

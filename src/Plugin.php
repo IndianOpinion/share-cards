@@ -535,6 +535,7 @@ final class Plugin
         delete_option(Rewrite::PREVIOUS_OPTION);
         delete_transient(Capabilities::TRANSIENT);
         delete_transient(Rewrite::FLUSH_GUARD);
+        delete_post_meta_by_key(FileRevisions::META_KEY);
         wp_clear_scheduled_hook(self::CRON_HOOK);
         self::removeOwnFiles($this->cache(), true);
         if (is_multisite() && ms_is_switched()) {
