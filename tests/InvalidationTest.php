@@ -288,4 +288,72 @@ final class InvalidationTest extends TestCase
         add_filter('share_cards_fingerprint_parts', static fn (array $parts): array => ['count' => 5]);
         self::assertNotSame($before->hash(), $this->keyForPost(10)->hash());
     }
+
+    public function testSettingsLogoFileChangeRekeys(): void
+    {
+        $this->addPost(10);
+        $this->addAttachment(30, 300, 60);
+        $this->settings(['footer' => 'logo', 'logo_id' => 30]);
+        $before = $this->keyForPost(10);
+        WpStub::$meta[30]['_wp_attached_file'] = 'img-30-e1234567890.jpg';
+        $this->settings(['footer' => 'logo', 'logo_id' => 30]);
+        self::assertNotSame($before->hash(), $this->keyForPost(10)->hash());
+    }
+
+    public function testLogoFromTemplateFilterIsInTheFingerprint(): void
+    {
+        $this->addPost(10);
+        $this->addAttachment(30, 300, 60);
+        $this->addAttachment(31, 300, 60);
+        $logo = 30;
+        // A filter that shows a logo when the footer asks for one, as the
+        // real template values arrive.
+        add_filter('share_cards_template', static function (array $t) use (&$logo): array {
+            if (($t['footer'] ?? '') === 'name') {
+                $t['footer'] = 'logo';
+                $t['logo_id'] = $logo;
+            }
+            return $t;
+        });
+        $this->newPlugin();
+        $first = $this->keyForPost(10);
+
+        // Another logo from the filter: a new card.
+        $logo = 31;
+        $this->newPlugin();
+        $second = $this->keyForPost(10);
+        self::assertNotSame($first->hash(), $second->hash());
+
+        // The same logo edited in the image editor (new file name): a new card.
+        WpStub::$meta[31]['_wp_attached_file'] = 'img-31-e1234567890.jpg';
+        $this->newPlugin();
+        self::assertNotSame($second->hash(), $this->keyForPost(10)->hash());
+    }
+
+    public function testTemplateFilterWithoutLogoKeepsExistingKeys(): void
+    {
+        $this->addPost(10);
+        $this->addAttachment(30, 300, 60);
+        $this->settings(['footer' => 'both', 'logo_id' => 30]);
+        $filters = [
+            'colours only' => static fn (array $t): array => array_merge($t, ['colour_accent' => '#123456']),
+            'same logo as settings' => static fn (array $t): array => array_merge($t, ['logo_id' => 30]),
+            'logo not shown' => static fn (array $t): array => array_merge($t, ['footer' => 'name', 'logo_id' => 31]),
+        ];
+        foreach ($filters as $label => $filter) {
+            remove_all_filters('share_cards_template');
+            add_filter('share_cards_template', $filter);
+            $this->newPlugin();
+            $subject = $this->plugin->resolver()->resolvePost(WpStub::$posts[10]);
+            // The 0.1.0 runtime fingerprint: the filtered empty template and the fonts.
+            $s = $this->plugin->settings();
+            $fonts = array_merge($s->stringMap('font_scripts'), ['regular' => $s->string('font_regular'), 'bold' => $s->string('font_bold')]);
+            $legacy = substr(hash('sha256', \IndianOpinion\ShareCards\Fingerprint::canonicalJson([apply_filters('share_cards_template', []), $fonts])), 0, 16);
+            self::assertSame($legacy, $this->plugin->fingerprint()->input($subject, '')['runtime'], $label);
+        }
+        remove_all_filters('share_cards_template');
+        $this->newPlugin();
+        $subject = $this->plugin->resolver()->resolvePost(WpStub::$posts[10]);
+        self::assertSame('', $this->plugin->fingerprint()->input($subject, '')['runtime'], 'no filter');
+    }
 }

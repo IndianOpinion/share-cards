@@ -24,6 +24,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CJK line breaking no longer depends on the PCRE2 version: marks such as
   the prolonged sound mark and the katakana middle dot break like the text
   around them on every host, as they already did on PCRE2 10.40 and later.
+- A logo shown through the `share_cards_template` filter in place of the settings logo is now part of the card hash, with its attached file path. Before, changing that logo, or editing it in the image editor, left the old cards cached under the same URL. Cards on sites whose filter shows no logo of its own keep their URLs; cards on sites whose filter does get a new URL once.
 
 ### Changed
 
