@@ -228,12 +228,13 @@ final class InvalidationTest extends TestCase
         $legacy = $this->plugin->fingerprint()->hash($subject, $path);
         self::assertSame($legacy, $this->keyForPost(10)->hash());
 
-        // The 0.1.0 hash of a fixed input, pinned: revisions of 0 add nothing.
+        // The hash of a fixed input at template version 2, pinned: revisions of 0
+        // add nothing.
         $fingerprint = new Fingerprint('abcdef0123456789', 'gd', 'Example News', 'rt');
         $fixed = new Subject('post', '42', 'A headline', 'Politics', '', 7, '', true);
-        self::assertSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg'));
-        self::assertSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 0, 'logo' => 0]));
-        self::assertNotSame('f507fb0e44', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 1]));
+        self::assertSame('957a9a9c85', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg'));
+        self::assertSame('957a9a9c85', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 0, 'logo' => 0]));
+        self::assertNotSame('957a9a9c85', $fingerprint->hash($fixed, '/srv/uploads/backdrop.jpg', ['backdrop' => 1]));
         // A backdrop revision means nothing for a subject without a backdrop.
         $bare = new Subject('post', '42', 'A headline', 'Politics', '', 0, '', true);
         self::assertSame($fingerprint->hash($bare, ''), $fingerprint->hash($bare, '', ['backdrop' => 3]));
