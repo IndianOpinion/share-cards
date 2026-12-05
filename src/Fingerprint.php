@@ -13,8 +13,12 @@ namespace IndianOpinion\ShareCards;
  */
 final class Fingerprint
 {
-    /** Bump whenever drawing code changes output. */
-    public const TEMPLATE_VERSION = '1';
+    /**
+     * Bump whenever drawing code changes output. 2: script detection stopped
+     * counting shared punctuation as extra scripts, which had left the
+     * headline off some cards.
+     */
+    public const TEMPLATE_VERSION = '2';
 
     public function __construct(
         private string $settingsFingerprint,
