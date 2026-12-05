@@ -6,6 +6,7 @@ namespace IndianOpinion\ShareCards\Tests;
 
 use IndianOpinion\ShareCards\Cache;
 use IndianOpinion\ShareCards\Capabilities;
+use IndianOpinion\ShareCards\FileRevisions;
 use IndianOpinion\ShareCards\GarbageCollector;
 use IndianOpinion\ShareCards\Plugin;
 use IndianOpinion\ShareCards\Settings;
@@ -96,6 +97,8 @@ final class LifecycleTest extends TestCase
         touch($dir . '/.locks/slot-0.lock');
         set_transient(Capabilities::TRANSIENT, ['gd' => true], 300);
         update_option(GarbageCollector::STATE_OPTION, ['cursor' => '']);
+        update_post_meta(20, FileRevisions::META_KEY, ['path' => '/x.jpg', 'stat' => '1:2', 'revision' => 1]);
+        update_post_meta(20, '_wp_attached_file', 'x.jpg');
         $flushes = WpStub::$flushes;
 
         // First with a foreign file present: it stays, and so does the directory.
@@ -106,6 +109,8 @@ final class LifecycleTest extends TestCase
         self::assertArrayNotHasKey(GarbageCollector::STATE_OPTION, WpStub::$options);
         self::assertFalse(get_transient(Capabilities::TRANSIENT));
         self::assertArrayNotHasKey(Plugin::CRON_HOOK, WpStub::$cron);
+        self::assertArrayNotHasKey(FileRevisions::META_KEY, WpStub::$meta[20]);
+        self::assertSame('x.jpg', WpStub::$meta[20]['_wp_attached_file']);
         self::assertSame($flushes + 1, WpStub::$flushes);
 
         // Without it, the empty directory goes too.

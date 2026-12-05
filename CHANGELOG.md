@@ -6,8 +6,31 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A backdrop or logo file replaced in place (same attachment, same path, new
+  bytes) now gives the card a new URL. The plugin records each file's
+  modification time and size in post meta `_share_cards_file_revision` and
+  counts changes; only a count above 0 enters the fingerprint, so existing
+  card URLs do not change on upgrade. Uninstall removes the meta. (#8)
+- Script detection uses the Unicode Script property, not Script_Extensions.
+  On PCRE2 10.40 and later, shared punctuation such as the danda or the
+  ideographic full stop counted as extra scripts, so a Bengali headline
+  ending in a danda was left off unless Devanagari had the same font, and on
+  newer Unicode data a Japanese headline was sent to shaping and left off by
+  GD. Whether to use the Script property is now decided by testing that
+  PCRE2 accepts it, not by its version string, so pre-release builds such as
+  10.40-RC1 are handled too.
+- CJK line breaking no longer depends on the PCRE2 version: marks such as
+  the prolonged sound mark and the katakana middle dot break like the text
+  around them on every host, as they already did on PCRE2 10.40 and later.
+
 ### Changed
 
+- The template version is now 2, so every card URL changes once after the
+  upgrade. Cards cached with a missing headline are not served again; old
+  URLs get the usual 302 to the current card, each card is drawn again on
+  its first request, and the daily clean-up removes the old files.
 - PRD section 1 no longer gives a daily figure for renders avoided; it uses
   the same wording as the README. (#4)
 

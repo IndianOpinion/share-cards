@@ -75,6 +75,21 @@ final class TextLayoutTest extends TestCase
         self::assertSame([], TextLayout::scripts('2026 ... !!'));
     }
 
+    public function testSharedPunctuationBelongsToNoScript(): void
+    {
+        // The danda, the Arabic comma and the CJK full stop, comma and middle
+        // dot are shared by several scripts (Script_Extensions). They must
+        // not add a script: a Bengali headline would need a Devanagari font,
+        // and a Japanese one would be sent to shaping on newer Unicode data.
+        self::assertSame(['Bengali'], TextLayout::scripts('আজ বৃষ্টি হয়েছে।'));
+        self::assertSame(['Latin'], TextLayout::scripts('Hello। world،'));
+        self::assertSame(['Han'], TextLayout::scripts('日本。中国、東京・大阪'));
+        $japanese = '日本の首都は東京です。新しいニュースをお届けします。';
+        self::assertSame(['Han', 'Hiragana', 'Katakana'], TextLayout::scripts($japanese));
+        self::assertFalse(TextLayout::needsShaping($japanese));
+        self::assertFalse(TextLayout::needsShaping('、。'));
+    }
+
     public function testT44LargestSizeThatFits(): void
     {
         $words = [];
@@ -139,6 +154,19 @@ final class TextLayoutTest extends TestCase
             }
             self::assertSame($text, implode('', $lines));
         }
+    }
+
+    public function testCjkMarksOfTheCommonScriptStillBreakAnywhere(): void
+    {
+        // The prolonged sound mark, the katakana middle dot, the spacing kana voicing
+        // mark, a parenthesised ideograph and a squared era name have Script
+        // Common. They break like the CJK text around them on every PCRE2,
+        // not only where a bare \p{Han} reaches them through Script_Extensions.
+        $units = array_map(
+            static fn (array $unit): string => $unit[0],
+            $this->layout()->tokens("ラーメン・カレー\u{309B}\u{3231}\u{337B}")
+        );
+        self::assertSame(['ラ', 'ー', 'メ', 'ン', '・', 'カ', 'レ', 'ー', "\u{309B}", "\u{3231}", "\u{337B}"], $units);
     }
 
     public function testLatinWrapKeepsWordsWhole(): void
