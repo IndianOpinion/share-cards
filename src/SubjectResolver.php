@@ -161,13 +161,33 @@ final class SubjectResolver
         return new Subject(
             'post',
             (string) $post->ID,
-            get_the_title($post),
+            $this->headlineFor($post),
             $kicker,
             '',
             $this->backdropFor($post),
             '',
             $this->postIsPublic($post)
         );
+    }
+
+    /**
+     * The post title with WordPress's own display formatting, without the
+     * request's `the_title` filters.
+     *
+     * The card key is computed twice: on the page, to print the URL, and at
+     * the card endpoint, to check it. The endpoint has no page context, so a
+     * `the_title` filter that depends on the request (a translation page, a
+     * personalised title) gave the page a hash the endpoint never matched,
+     * and the printed URL always redirected. Core's default `the_title`
+     * callbacks are applied here in core's order, so cards on sites without
+     * such filters keep their URLs. `share_cards_post_headline` changes the
+     * headline; it must not depend on the request either.
+     */
+    private function headlineFor(\WP_Post $post): string
+    {
+        $title = capital_P_dangit(trim(convert_chars(wptexturize($post->post_title))));
+        $filtered = apply_filters('share_cards_post_headline', $title, $post);
+        return is_string($filtered) ? $filtered : $title;
     }
 
     private function term(int $id): ?Subject

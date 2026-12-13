@@ -42,6 +42,37 @@ final class HeadTagsTest extends TestCase
         self::assertStringNotContainsString('"hello"', $html);
     }
 
+    public function testRequestTitleFilterDoesNotChangeTheCardUrl(): void
+    {
+        $post = $this->addPost(7, 'Original headline');
+        $this->viewPost($post);
+        $plain = $this->head();
+
+        // A translation plugin filters the title on its own pages only. The
+        // card endpoint has no such context, so the page must print the URL
+        // the endpoint serves, with the alt text of the card it serves.
+        $translate = static fn (string $title): string => 'Translated: ' . $title;
+        add_filter('the_title', $translate);
+        $translated = $this->head();
+        self::assertSame('Translated: Original headline', get_the_title($post));
+        self::assertSame($plain, $translated);
+        self::assertStringContainsString('content="Original headline"', $translated);
+
+        $key = $this->plugin->cards()->keyFor($this->plugin->resolver()->resolvePost($post));
+        self::assertStringContainsString($key->toString() . '.jpg', $translated);
+    }
+
+    public function testPostHeadlineFilterChangesTheCard(): void
+    {
+        $post = $this->addPost(8, 'Breaking: Rain');
+        $before = $this->plugin->resolver()->resolvePost($post);
+        add_filter('share_cards_post_headline', static fn (string $title): string => str_replace('Breaking: ', '', $title));
+        $after = $this->plugin->resolver()->resolvePost($post);
+        self::assertSame('Breaking: Rain', $before->headline);
+        self::assertSame('Rain', $after->headline);
+        self::assertNotSame($this->plugin->cards()->keyFor($before)->toString(), $this->plugin->cards()->keyFor($after)->toString());
+    }
+
     public function testT15EmitTagsOffPrintsNothingButFunctionStillWorks(): void
     {
         $this->settings(['emit_tags' => 'off']);

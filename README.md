@@ -254,6 +254,7 @@ With static serving, a card whose hash went stale through a settings or site nam
 | `share_cards_backdrop_attachment` | `int` (0 vetoes); args: post | featured image ID |
 | `share_cards_backdrop_path` | local path or `''`; args: attachment ID | resolved path |
 | `share_cards_focal_point` | `[x, y]` fractions 0 to 1; args: attachment ID | `[0.5, 0.5]` |
+| `share_cards_post_headline` | string; args: post | the post title with core's display formatting, without other `the_title` filters |
 | `share_cards_subject` | `Subject`; args: type, id | resolved subject |
 | `share_cards_types` | map of type to `pattern`, `resolve`, `matchRequest` | `[]` |
 | `share_cards_fingerprint_parts` | `array`; args: `Subject` | `[]` |
@@ -347,6 +348,8 @@ wp share-cards flush --yes                                # delete every cached 
 - Counts drawn on a card (for example `{count}` in the term footnote) are part of the hash, so the card re-renders every time the count moves.
 
 ## FAQ
+
+**Why does a translated page show the card with the original headline?** A card URL is checked again by the card endpoint, which knows nothing about the page that printed it. So the headline comes from the stored post title, not from `the_title` filters that change it per request, such as a translation plugin's. Every language of a post advertises the same card, and the URL serves directly. Cards per language would need the language in the card key, which the plugin does not have yet. `share_cards_post_headline` can change the headline for every request alike.
 
 **The card URL returns the featured image instead of a card.** Look at `X-Share-Card`. `fallback-busy` or `fallback-slots` means renders were queued; the next request gets the card. `fallback-budget` means more than `renders_per_minute` cards started this minute. `fallback-error` means the render failed; the reason is in the PHP error log and it is retried after `failure_ttl` seconds.
 
