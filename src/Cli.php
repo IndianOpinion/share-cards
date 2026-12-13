@@ -133,11 +133,15 @@ final class Cli
     /**
      * Prints renderer, capabilities, fonts, cache directory and gc state.
      *
+     * Takes no arguments. WP-CLI only checks parameters against a synopsis,
+     * and a command without options has none, so the check is made here.
+     *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
      */
     public function status(array $args, array $assoc): void
     {
+        self::refuseParameters($args, $assoc);
         $caps = $this->plugin->capabilities();
         $yes = static fn (bool $b): string => $b ? 'yes' : 'no';
         $renderer = $this->plugin->renderer();
@@ -293,6 +297,28 @@ final class Cli
         \WP_CLI::log($image === null
             ? 'Advertised image: none'
             : sprintf('Advertised image: %s (%dx%d, %s)', (string) $image['url'], (int) $image['width'], (int) $image['height'], (string) $image['source']));
+    }
+
+    /**
+     * Ends the command with a parameter error, worded as WP-CLI words its
+     * own, when a command that takes nothing is given something.
+     *
+     * @param list<string> $args
+     * @param array<string, mixed> $assoc
+     */
+    private static function refuseParameters(array $args, array $assoc): void
+    {
+        $errors = [];
+        foreach (array_keys($assoc) as $name) {
+            $errors[] = sprintf('unknown --%s parameter', $name);
+        }
+        if ($args !== []) {
+            $errors[] = 'Too many positional arguments: ' . implode(' ', $args);
+        }
+        if ($errors !== []) {
+            \WP_CLI::error("Parameter errors:\n " . implode("\n ", $errors));
+            throw new \InvalidArgumentException('Unknown parameters.');
+        }
     }
 
     private function subjectFromTarget(string $target): Subject

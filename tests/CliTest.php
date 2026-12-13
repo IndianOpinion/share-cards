@@ -72,6 +72,47 @@ final class CliTest extends TestCase
         }
     }
 
+    public function testStatusRefusesUnknownFlagsAndArguments(): void
+    {
+        foreach ([[[], ['bogus' => '1']], [['extra'], []]] as [$args, $assoc]) {
+            WP_CLI::$out = [];
+            try {
+                $this->cli->status($args, $assoc);
+                self::fail('Expected a parameter error.');
+            } catch (WpCliExit) {
+                self::assertStringContainsString('Parameter errors:', $this->cliOutput());
+                self::assertStringNotContainsString('Renderer:', $this->cliOutput());
+            }
+        }
+        self::assertStringContainsString('Too many positional arguments: extra', $this->cliOutput());
+    }
+
+    /**
+     * WP-CLI checks parameters only against a synopsis. A subcommand with no
+     * OPTIONS section has none, so it must refuse unknown flags itself.
+     */
+    public function testEverySubcommandWithoutASynopsisRefusesUnknownFlags(): void
+    {
+        $checked = 0;
+        foreach ((new \ReflectionClass(Cli::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->isConstructor() || $method->isStatic()) {
+                continue;
+            }
+            if (str_contains((string) $method->getDocComment(), '## OPTIONS')) {
+                continue;
+            }
+            $checked++;
+            WP_CLI::$out = [];
+            try {
+                $method->invoke($this->cli, [], ['bogus' => '1']);
+                self::fail($method->getName() . ' accepted --bogus');
+            } catch (WpCliExit) {
+                self::assertStringContainsString('unknown --bogus parameter', $this->cliOutput(), $method->getName());
+            }
+        }
+        self::assertGreaterThan(0, $checked);
+    }
+
     public function testT73RenderToAFileLeavesTheCacheAlone(): void
     {
         $out = $this->tmp . '/x.jpg';
