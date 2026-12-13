@@ -8,6 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Multisite with stream-wrapper uploads: the fallback cache directory is
+  now `wp-content/cache/share-cards/site-{id}`, one per site. Before, every
+  site shared one folder and card names carry no site id, so editing post 5
+  on one site deleted another site's cards for its own post 5; the preview
+  and render-budget files were shared too. Deleting a site now removes its
+  folder. After the upgrade each site renders its cards again on first
+  request; cards in the old shared folder are no longer read and can be
+  removed by hand. Single sites and the normal uploads layout are unchanged.
+  (#18)
 - A backdrop or logo file replaced in place (same attachment, same path, new
   bytes) now gives the card a new URL. The plugin records each file's
   modification time and size in post meta `_share_cards_file_revision` and

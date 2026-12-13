@@ -29,7 +29,12 @@ final class Cache
      *
      * `{uploads}/share-cards`, unless the uploads directory is a stream
      * wrapper (object storage), where `flock` and `rename` are unreliable; then
-     * `WP_CONTENT_DIR/cache/share-cards`. Filterable.
+     * `WP_CONTENT_DIR/cache/share-cards`, with a `site-{id}` folder per site
+     * on multisite. Filterable.
+     *
+     * The uploads directory is already per site on multisite. The fallback is
+     * not, and card names carry no site id, so without the per-site folder one
+     * site's invalidation deletes another site's cards with the same post id.
      */
     public static function defaultDirectory(): string
     {
@@ -37,6 +42,9 @@ final class Cache
         $base = is_array($uploads) && isset($uploads['basedir']) && is_string($uploads['basedir']) ? $uploads['basedir'] : '';
         if ($base === '' || str_contains($base, '://')) {
             $dir = rtrim((string) WP_CONTENT_DIR, '/') . '/cache/share-cards';
+            if (is_multisite()) {
+                $dir .= '/site-' . get_current_blog_id();
+            }
         } else {
             $dir = rtrim($base, '/') . '/share-cards';
         }

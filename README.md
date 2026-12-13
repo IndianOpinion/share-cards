@@ -28,7 +28,7 @@ This project came out of the work on indianopinion.org and is written from scrat
 - PHP 8.1, 8.2 or 8.3, with `ext-mbstring`.
 - WordPress 6.4 or later, single site or multisite.
 - One renderer: `ext-gd` with JPEG and FreeType support (the usual build), or `ext-imagick` that can write JPEG. Composer declares `ext-gd`; on a host with Imagick and no GD, install without Composer or with `--ignore-platform-req=ext-gd`.
-- A writable directory for the cache (by default `wp-content/uploads/share-cards`).
+- A writable directory for the cache (by default `wp-content/uploads/share-cards`). When the uploads directory is a stream wrapper (object storage), the cache moves to `wp-content/cache/share-cards`, in a `site-{id}` folder per site on multisite. Deleting a site removes its folder.
 - At least one TrueType or OpenType font. Nothing is bundled; see [Fonts and scripts](#fonts-and-scripts).
 - Optional: Imagick with ImageMagick built with Pango, to draw complex scripts (Devanagari, Tamil, Bengali, Arabic, Thai and others). `ext-intl` for Unicode normalisation of card text.
 
@@ -262,7 +262,7 @@ With static serving, a card whose hash went stale through a settings or site nam
 | `share_cards_needs_shaping` | `bool`; args: text | classification |
 | `share_cards_renderer` | `Renderer` or null | selected renderer |
 | `share_cards_lock_provider` | `LockProvider` | `FileLockProvider` |
-| `share_cards_cache_dir` | absolute path | `{uploads}/share-cards` |
+| `share_cards_cache_dir` | absolute path | `{uploads}/share-cards`; with stream-wrapper uploads `wp-content/cache/share-cards`, plus `/site-{id}` on multisite |
 | `share_cards_fallback_url` | string; args: key, reason | featured, else default image |
 | `share_cards_emit_tags` | `bool` | true unless an SEO plugin takes the image, or `emit_tags` is off |
 | `share_cards_image` | array or null: the final image for the request | chosen image |
