@@ -411,6 +411,10 @@ final class Plugin
         add_action('wp_head', [$this, 'onHead'], 5);
         add_action(self::CRON_HOOK, [$this, 'onCron']);
         (new Invalidator($this))->register();
+        if (is_multisite()) {
+            // Before core's own handler (10) drops the site's tables.
+            add_action('wp_uninitialize_site', [self::class, 'onUninitializeSite'], 5);
+        }
 
         if (is_admin()) {
             (new SettingsPage($this))->register();
@@ -546,6 +550,30 @@ final class Plugin
             delete_option('rewrite_rules');
         } else {
             flush_rewrite_rules(false);
+        }
+    }
+
+    /**
+     * A site is being deleted from the network: remove its cards. WordPress
+     * deletes the site's uploads folder itself, but not the fallback folder
+     * under `wp-content/cache` used with stream-wrapper uploads.
+     */
+    public static function onUninitializeSite(mixed $site): void
+    {
+        $id = $site instanceof \WP_Site ? (int) $site->blog_id : (is_numeric($site) ? (int) $site : 0);
+        if ($id <= 0) {
+            return;
+        }
+        $switched = $id !== get_current_blog_id();
+        if ($switched) {
+            switch_to_blog($id);
+        }
+        try {
+            self::removeOwnFiles(new Cache(Cache::defaultDirectory()), true);
+        } finally {
+            if ($switched) {
+                restore_current_blog();
+            }
         }
     }
 

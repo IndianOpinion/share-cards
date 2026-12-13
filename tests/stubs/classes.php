@@ -25,6 +25,16 @@ class WP_Post
     }
 }
 
+class WP_Site
+{
+    public string $blog_id = '0';
+
+    public function __construct(int $id)
+    {
+        $this->blog_id = (string) $id;
+    }
+}
+
 class WP_Term
 {
     public int $term_id = 0;

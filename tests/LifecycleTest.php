@@ -8,6 +8,7 @@ use IndianOpinion\ShareCards\Cache;
 use IndianOpinion\ShareCards\Capabilities;
 use IndianOpinion\ShareCards\FileRevisions;
 use IndianOpinion\ShareCards\GarbageCollector;
+use IndianOpinion\ShareCards\Key;
 use IndianOpinion\ShareCards\Plugin;
 use IndianOpinion\ShareCards\Settings;
 use IndianOpinion\ShareCards\SiteHealth;
@@ -55,6 +56,50 @@ final class LifecycleTest extends TestCase
         self::assertSame(WP_CONTENT_DIR . '/cache/share-cards', Cache::defaultDirectory());
         add_filter('share_cards_cache_dir', static fn (): string => '/srv/cards/');
         self::assertSame('/srv/cards', Cache::defaultDirectory());
+    }
+
+    public function testStreamWrapperFallbackIsPerSiteOnMultisite(): void
+    {
+        $root = WP_CONTENT_DIR . '/cache/share-cards';
+        WpStub::$uploadsBase = 's3://bucket/uploads';
+        WpStub::saveSite();
+        WpStub::$sites[2] = ['options' => [], 'transients' => [], 'cron' => [], 'uploadsBase' => 's3://bucket/uploads/sites/2'];
+        self::assertSame($root . '/site-1', Cache::defaultDirectory());
+        switch_to_blog(2);
+        self::assertSame($root . '/site-2', Cache::defaultDirectory());
+        restore_current_blog();
+
+        // The case from the report: site 1 invalidates post 5 and keeps its
+        // current card; site 2's card for its own post 5 must stay.
+        $one = new Cache($root . '/site-1');
+        $two = new Cache($root . '/site-2');
+        self::assertTrue($one->ensure());
+        self::assertTrue($two->ensure());
+        file_put_contents($root . '/site-1/post-5-aaaaaaaaaa.jpg', 'SITE1');
+        file_put_contents($root . '/site-2/post-5-bbbbbbbbbb.jpg', 'SITE2');
+        $removed = $one->deleteVariants('post', '5', Key::parse('post-5-aaaaaaaaaa'));
+        self::assertSame([], $removed);
+        self::assertFileExists($root . '/site-1/post-5-aaaaaaaaaa.jpg');
+        self::assertFileExists($root . '/site-2/post-5-bbbbbbbbbb.jpg');
+
+        // Deleting site 2 removes its fallback cards and leaves site 1's.
+        $this->plugin->boot();
+        self::assertArrayHasKey(5, WpStub::$hooks['wp_uninitialize_site'] ?? []);
+        do_action('wp_uninitialize_site', new \WP_Site(2));
+        self::assertSame(1, get_current_blog_id());
+        self::assertDirectoryDoesNotExist($root . '/site-2');
+        self::assertFileExists($root . '/site-1/post-5-aaaaaaaaaa.jpg');
+
+        unlink($root . '/site-1/post-5-aaaaaaaaaa.jpg');
+        Plugin::removeOwnFiles($one, true);
+    }
+
+    public function testSingleSiteFallbackHasNoSiteFolder(): void
+    {
+        WpStub::$uploadsBase = 's3://bucket/uploads';
+        self::assertSame(WP_CONTENT_DIR . '/cache/share-cards', Cache::defaultDirectory());
+        $this->plugin->boot();
+        self::assertArrayNotHasKey('wp_uninitialize_site', WpStub::$hooks);
     }
 
     public function testT70DirectoryAndFileModes(): void
