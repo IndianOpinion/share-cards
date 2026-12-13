@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `wp share-cards status` now refuses unknown flags and extra arguments
+  with a parameter error and exit code 1, like the other subcommands. It
+  has no options, so WP-CLI had no synopsis to check it against and
+  ignored a mistyped flag. (#15)
 - A backdrop or logo file replaced in place (same attachment, same path, new
   bytes) now gives the card a new URL. The plugin records each file's
   modification time and size in post meta `_share_cards_file_revision` and
