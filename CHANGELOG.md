@@ -8,6 +8,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The card headline is now the stored post title with core's own display
+  formatting, not `get_the_title()`. A `the_title` filter that changes the
+  title per request, such as a translation plugin's on its language pages,
+  put a hash in the page's `og:image` that the card endpoint, which has no
+  page context, never matched: the printed URL always redirected to the
+  original card, and the alt text named the translated headline. Every
+  page of a post now prints the URL that serves, with matching alt text.
+  New filter `share_cards_post_headline`. Cards on sites without other
+  `the_title` filters keep their URLs; where another plugin changes titles
+  for every request, the affected cards get a new URL once and old URLs
+  redirect as usual. (#19)
 - A backdrop or logo file replaced in place (same attachment, same path, new
   bytes) now gives the card a new URL. The plugin records each file's
   modification time and size in post meta `_share_cards_file_revision` and

@@ -216,6 +216,22 @@ function get_the_title(mixed $post = 0): string
     return $post === null ? '' : (string) apply_filters('the_title', $post->post_title, $post->ID);
 }
 
+// Core's default `the_title` callbacks: formatting is not under test.
+function wptexturize(string $text): string
+{
+    return $text;
+}
+
+function convert_chars(string $text): string
+{
+    return $text;
+}
+
+function capital_P_dangit(string $text): string
+{
+    return str_replace(' Wordpress', ' WordPress', $text);
+}
+
 function get_post_meta(int $id, string $key = '', bool $single = false): mixed
 {
     $value = WpStub::$meta[$id][$key] ?? '';
